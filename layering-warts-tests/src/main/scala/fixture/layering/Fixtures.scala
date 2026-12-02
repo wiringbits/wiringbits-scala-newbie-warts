@@ -6,6 +6,15 @@ package controllers {
   }
 
   class AdminController
+
+  // Shaped like the reverse routers Play generates into the controllers package.
+  class ReverseHomeController {
+    def index(): String = "/"
+  }
+
+  object routes {
+    val HomeController: ReverseHomeController = new ReverseHomeController
+  }
 }
 
 package object controllers {

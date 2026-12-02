@@ -9,7 +9,8 @@ class LayeringRulesSpec extends AnyFunSuite {
         |layers = [
         |  { name = routing,      packages = ["net.wiringbits.routing"],           calls = [controllers] }
         |  { name = controllers,  packages = ["controllers"],                      calls = [actions, repositories, shared] }
-        |  { name = actions,      packages = ["net.wiringbits.actions"],           calls = [repositories, shared] }
+        |  { name = routes,       packages = ["controllers.routes", "controllers.Reverse*"], calls = [] }
+        |  { name = actions,      packages = ["net.wiringbits.actions"],           calls = [repositories, routes, shared] }
         |  { name = repositories, packages = ["net.wiringbits.repositories"],      calls = [daos, shared] }
         |  { name = daos,         packages = ["net.wiringbits.repositories.daos"], calls = [daos, shared] }
         |  { name = shared,       packages = ["net.wiringbits.models", "net.wiringbits.repositories.models"], calls = [shared] }
@@ -163,7 +164,60 @@ class LayeringRulesSpec extends AnyFunSuite {
     )
   )
 
-  cases.foreach { case (description, fromPkg, fromClass, toPkg, toClass, sameFile, expected) =>
+  private val classLevelCases = List(
+    ("a class entry wins over its package", actions, "CreateUserAction", "controllers", "routes", false, ok),
+    (
+      "a wildcard entry matches the class",
+      actions,
+      "CreateUserAction",
+      "controllers",
+      "ReverseUsersController",
+      false,
+      ok
+    ),
+    (
+      "a class entry is a layer like any other",
+      daos,
+      "UsersDAO",
+      "controllers",
+      "routes",
+      false,
+      error("UsersDAO in daos must not call routes in routes; daos calls daos, shared.")
+    ),
+    (
+      "a wildcard matches within one segment only",
+      actions,
+      "CreateUserAction",
+      "controllers.admin",
+      "ReverseUsersController",
+      false,
+      error(
+        "CreateUserAction in actions must not call ReverseUsersController in controllers; actions calls repositories, routes, shared."
+      )
+    ),
+    (
+      "a class entry classifies the caller",
+      "controllers",
+      "ReverseUsersController",
+      actions,
+      "CreateUserAction",
+      false,
+      error("ReverseUsersController in routes must not call CreateUserAction in actions; routes calls no layer.")
+    ),
+    (
+      "the rest of the package keeps its layer",
+      "controllers",
+      "UsersController",
+      "controllers",
+      "ReverseUsersController",
+      false,
+      error(
+        "UsersController in controllers must not call ReverseUsersController in routes; controllers calls actions, repositories, shared."
+      )
+    )
+  )
+
+  (cases ++ classLevelCases).foreach { case (description, fromPkg, fromClass, toPkg, toClass, sameFile, expected) =>
     test(description) {
       assert(LayeringRules.verdict(config, fromPkg, fromClass, toPkg, toClass, sameFile) == expected)
     }

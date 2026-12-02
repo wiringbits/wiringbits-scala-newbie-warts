@@ -40,6 +40,20 @@ class LayeringSpec extends AnyFunSuite with BaseAction {
     )
   }
 
+  test("a class listed in a layer is reported in that layer, not in the layer of its package") {
+    val result = WartTestTraverser(Layering) {
+      object Probe {
+        def f: String = controllers.routes.HomeController.index()
+      }
+    }
+    assert(
+      result.errors == List(
+        prefix + "LayeringSpec in actions must not call ReverseHomeController in routes; actions calls repositories, shared.",
+        prefix + "LayeringSpec in actions must not call routes in routes; actions calls repositories, shared."
+      )
+    )
+  }
+
   test("listed layers, base types, own members and code outside the roots are not flagged") {
     val result = WartTestTraverser(Layering) {
       object Probe {
