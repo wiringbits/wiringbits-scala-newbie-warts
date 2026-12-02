@@ -1,11 +1,13 @@
 package net.wiringbits.warts.layering
 
+import java.util.regex.Pattern
+
 final case class LayeringError(message: String)
 
 object LayeringRules {
 
   /** Decides whether a reference from `fromClass` (a top level class in `fromPkg`) to `toClass` (a top level class in
-    * `toPkg`) breaks the layering: a layer may only reference the layers listed in its `calls`, and every package under
+    * `toPkg`) breaks the layering: a layer may only reference the layers listed in its `calls`, and every class under
     * the roots must belong to a layer, as caller or callee.
     *
     * @param sameFile
@@ -23,7 +25,7 @@ object LayeringRules {
     else if (isPackageLevel(fromClass) || isPackageLevel(toClass)) None
     else if (!config.roots.exists(inPackage(toPkg, _))) None
     else
-      layerOf(config, toPkg) match {
+      layerOf(config, s"$toPkg.$toClass") match {
         case None =>
           Some(
             LayeringError(
@@ -31,7 +33,7 @@ object LayeringRules {
             )
           )
         case Some(toLayer) =>
-          layerOf(config, fromPkg) match {
+          layerOf(config, s"$fromPkg.$fromClass") match {
             case None if config.roots.exists(inPackage(fromPkg, _)) =>
               Some(
                 LayeringError(
@@ -58,12 +60,27 @@ object LayeringRules {
       }
   }
 
-  /** The layer owning the package, the longest matching package prefix wins. */
-  def layerOf(config: LayeringConfig, pkg: String): Option[Layer] =
+  /** The layer owning the fully qualified class name, the longest matching `packages` entry wins.
+    *
+    * An entry matches a name when its segments match the leading segments of the name, a `*` matches any characters
+    * within a segment: `controllers` and `controllers.Reverse*` both match `controllers.ReverseItems`.
+    */
+  def layerOf(config: LayeringConfig, className: String): Option[Layer] = {
+    val segments = className.split('.')
     config.layers
-      .flatMap(layer => layer.packages.filter(inPackage(pkg, _)).map(prefix => (prefix.length, layer)))
+      .flatMap(layer => layer.packages.filter(matches(segments, _)).map(entry => (entry.length, layer)))
       .maxByOption(_._1)
       .map(_._2)
+  }
+
+  private def matches(segments: Array[String], entry: String): Boolean = {
+    val patterns = entry.split('.')
+    patterns.length <= segments.length && patterns.indices.forall(i => segmentMatches(segments(i), patterns(i)))
+  }
+
+  private def segmentMatches(segment: String, pattern: String): Boolean =
+    if (pattern.contains('*')) segment.matches(pattern.split("\\*", -1).map(Pattern.quote).mkString(".*"))
+    else segment == pattern
 
   def inPackage(pkg: String, prefix: String): Boolean =
     pkg == prefix || pkg.startsWith(prefix + ".")

@@ -67,7 +67,7 @@ Each module declares its layers in a `.wartremover-layering.conf` at its base di
 # the packages this module owns, references to code outside them are not checked
 roots = ["com.example", "controllers"]
 
-# the longest matching package prefix decides the layer, so com.example.repositories.daos belongs to daos
+# the longest matching entry decides the layer of a class, so com.example.repositories.daos belongs to daos
 layers = [
   { name = controllers,  packages = ["controllers"],                      calls = [actions, shared] }
   { name = actions,      packages = ["com.example.actions"],              calls = [repositories, shared] }
@@ -81,6 +81,13 @@ allowSameFileSiblings = true
 ```
 
 - A reference to a layer missing from `calls` is flagged, a layer only calls its own classes when it lists itself.
+- A `packages` entry is a package or a class name, `*` matches any characters within one segment. This assigns classes to a different layer than their package, like the reverse routers Play generates into the controllers package:
+
+```hocon
+{ name = routes,   packages = ["controllers.routes", "controllers.Reverse*"], calls = [] }
+{ name = services, packages = ["com.example.services"], calls = [routes, shared] }
+```
+
 - Every package under `roots` taking part in a reference, as caller or callee, must belong to a layer.
 - Type only references, base types, package objects and top level definitions are not checked.
 

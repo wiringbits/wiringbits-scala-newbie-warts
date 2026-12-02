@@ -16,7 +16,7 @@ class RepositoryLayeringSpec extends AnyFunSuite {
     }
     assert(
       result.errors == List(
-        "[wartremover:Layering] RepositoryLayeringSpec in repositories must not call OtherAction in actions; repositories calls daos, shared."
+        "[wartremover:Layering] RepositoryLayeringSpec in repositories must not call OtherAction in actions; repositories calls daos, routes, shared."
       )
     )
   }
